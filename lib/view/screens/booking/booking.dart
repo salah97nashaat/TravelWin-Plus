@@ -10,7 +10,8 @@ import 'package:travelwin/models/Guidence.dart';
 import 'package:travelwin/utils/my_string.dart';
 import 'package:travelwin/utils/theme.dart';
 import 'package:travelwin/services/profile_services.dart';
-import 'package:travelwin/helpers/helper.dart';
+import 'package:travelwin/logic/controllers/chat_controller.dart';
+import 'package:travelwin/routes/routes.dart';
 import 'package:travelwin/view/screens/tour%20guidiens/widgets.dart';
 
 class Booking extends StatefulWidget {
@@ -409,8 +410,8 @@ class _BookingState extends State<Booking> {
         // Customer details for notification
         final customerName = profile.value.data?.name ?? (isAr ? 'عميل' : 'Customer');
         final customerPhone = _phoneController.text.trim();
-        final guideName = guide?.user?.name ?? '';
-        final guidePhone = guide?.user?.mobile != null ? guide!.user!.mobile.toString() : '';
+        final guideNameStr = guide?.user?.name ?? '';
+        final guidePhoneStr = guide?.user?.mobile != null ? guide!.user!.mobile.toString() : '';
 
         // 1. Send automatic in-app chat message directly to guide
         if (guide?.user?.id != null) {
@@ -430,148 +431,42 @@ class _BookingState extends State<Booking> {
                 '${_notesController.text.trim().isNotEmpty ? '\n• Notes: ${_notesController.text.trim()}' : ''}\n'
                 '• Payment: Upon arrival';
 
-          RemoteServices.SendMessage(guide!.user!.id, automatedMsg, 'text');
+          await RemoteServices.SendMessage(guide!.user!.id, automatedMsg, 'text');
         }
 
-        // Success Confirmation & Notification Dialog
-        Get.dialog(
-          Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24.r),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(22.w),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64.w,
-                    height: 64.w,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFECFDF5),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check_circle_rounded,
-                      color: Color(0xFF10B981),
-                      size: 40,
-                    ),
-                  ),
-                  SizedBox(height: 16.h),
-                  Text(
-                    isAr ? 'تم تأكيد الحجز وإشعار المرشد! 🚀' : 'Booking Confirmed!',
-                    style: TextStyle(
-                      fontSize: 17.5.sp,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(height: 10.h),
-                  Container(
-                    padding: EdgeInsets.all(12.w),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(14.r),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.notifications_active_rounded,
-                                size: 16, color: Color(0xFF0284C7)),
-                            SizedBox(width: 6.w),
-                            Expanded(
-                              child: Text(
-                                isAr
-                                    ? 'تم إرسال إشعار فوري للمرشد ببيانات حجزك.'
-                                    : 'A notification was sent to the guide.',
-                                style: TextStyle(
-                                  fontSize: 12.sp,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFF0284C7),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 6.h),
-                        Text(
-                          isAr
-                              ? '• المرشد: $guideName\n• الفترة: ${_bookingController.form.value} إلى ${_bookingController.to.value}\n• رقم الواتساب المعتمد: $customerPhone\n• الدفع: يداً بيد للمرشد عند بدء الرحلة'
-                              : '• Guide: $guideName\n• Dates: ${_bookingController.form.value} to ${_bookingController.to.value}\n• WhatsApp: $customerPhone\n• Payment: Upon arrival',
-                          style: TextStyle(
-                            fontSize: 11.5.sp,
-                            color: const Color(0xFF475569),
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 18.h),
+        // 2. Set global state for this guide & chat
+        guideName.value = guideNameStr;
+        guideImage.value = guide?.user?.image ?? '';
+        guidenceId.value = (guide?.user?.id ?? 0).toInt();
+        guidePhone.value = guidePhoneStr;
+        chatSubtitle.value = isAr ? 'مرشد سياحي معتمد' : 'Verified Tour Guide';
 
-                  // Open WhatsApp Button (if guide phone is available)
-                  if (guidePhone.isNotEmpty) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44.h,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          final msg = isAr
-                              ? 'مرحباً $guideName، أنا $customerName، قمت بحجز رحلة معك عبر تطبيق TravelWin للفترة من ${_bookingController.form.value} إلى ${_bookingController.to.value}.'
-                              : 'Hello $guideName, I booked a tour with you via TravelWin from ${_bookingController.form.value} to ${_bookingController.to.value}.';
-                          openWhatsApp(msg, guidePhone);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF25D366),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                        ),
-                        icon: const Icon(Icons.chat_rounded,
-                            color: Colors.white, size: 18),
-                        label: Text(
-                          isAr
-                              ? 'محادثة المرشد عبر واتساب فوراً'
-                              : 'Chat on WhatsApp',
-                          style: TextStyle(
-                            fontSize: 13.5.sp,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 10.h),
-                  ],
+        // 3. Pre-load chat conversation
+        if (guidenceId.value > 0) {
+          await RemoteServices.fetchChatMessages(guidenceId.value.toString());
+          final chatCtrl = Get.isRegistered<ChatController>()
+              ? Get.find<ChatController>()
+              : Get.put(ChatController());
+          chatCtrl.loadMessages();
+        }
 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 42.h,
-                    child: OutlinedButton(
-                      onPressed: () => Get.back(),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.r),
-                        ),
-                      ),
-                      child: Text(
-                        isAr ? 'تم، العودة' : 'Done',
-                        style: TextStyle(
-                          fontSize: 13.5.sp,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // 4. Show success snackbar
+        Get.snackbar(
+          isAr ? 'تم تأكيد الحجز بنجاح! 🚀' : 'Booking Confirmed! 🚀',
+          isAr
+              ? 'تم فتح الشات مع المرشد للتنسيق، ويمكنك التحويل إلى واتساب في أي وقت.'
+              : 'Chat opened with guide. You can also switch to WhatsApp anytime.',
+          snackPosition: SnackPosition.TOP,
+          backgroundColor: const Color(0xFF16A34A),
+          colorText: Colors.white,
+          duration: const Duration(seconds: 4),
+          margin: EdgeInsets.all(12.w),
+          borderRadius: 12.r,
+          icon: const Icon(Icons.check_circle_outline, color: Colors.white),
         );
+
+        // 5. Navigate customer directly to ChatScreen
+        Get.offNamed(Routes.ChatScreen);
       } else {
         Get.snackbar(
           isAr ? 'حالة الحجز' : 'Booking Status',

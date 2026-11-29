@@ -6,6 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 import 'package:travelwin/helpers/adv/admob_banner.dart';
+import 'package:travelwin/helpers/helper.dart';
 import 'package:travelwin/models/ChatMessages.dart';
 import 'package:travelwin/services/profile_services.dart';
 import 'package:travelwin/utils/my_string.dart';
@@ -174,6 +175,54 @@ class _ChatState extends State<Chat> {
           );
         }),
         actions: [
+          Obx(() {
+            final phone = guidePhone.value.trim();
+            if (phone.isNotEmpty) {
+              return Center(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(end: 4.w),
+                  child: InkWell(
+                    onTap: () {
+                      final name = guideName.value.isNotEmpty ? guideName.value : '';
+                      final welcomeMsg = isAr
+                          ? 'مرحباً $name، أتواصل معك بخصوص الحجز عبر تطبيق TravelWin'
+                          : 'Hello $name, contacting you regarding the booking via TravelWin';
+                      openWhatsApp(welcomeMsg, phone);
+                    },
+                    borderRadius: BorderRadius.circular(16.r),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(16.r),
+                        border: Border.all(color: const Color(0xFF86EFAC)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            color: const Color(0xFF16A34A),
+                            size: 14.sp,
+                          ),
+                          SizedBox(width: 4.w),
+                          Text(
+                            isAr ? 'واتساب' : 'WhatsApp',
+                            style: TextStyle(
+                              color: const Color(0xFF15803D),
+                              fontSize: 11.5.sp,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            return const SizedBox.shrink();
+          }),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: 14.w),
             child: InkWell(
@@ -192,6 +241,72 @@ class _ChatState extends State<Chat> {
       ),
       body: Column(
         children: [
+          // Direct WhatsApp quick link banner
+          Obx(() {
+            final phone = guidePhone.value.trim();
+            if (phone.isNotEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                color: const Color(0xFFF0FDF4),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(5.w),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFDCFCE7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: const Color(0xFF16A34A),
+                        size: 14.sp,
+                      ),
+                    ),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                      child: Text(
+                        isAr
+                            ? 'يمكنك التنسيق مباشرة عبر واتساب أيضاً'
+                            : 'You can coordinate directly on WhatsApp too',
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          color: const Color(0xFF166534),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 6.w),
+                    InkWell(
+                      onTap: () {
+                        final name = guideName.value.isNotEmpty ? guideName.value : '';
+                        final welcomeMsg = isAr
+                            ? 'مرحباً $name، أتواصل معك بخصوص الحجز عبر تطبيق TravelWin'
+                            : 'Hello $name, contacting you regarding the booking via TravelWin';
+                        openWhatsApp(welcomeMsg, phone);
+                      },
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16A34A),
+                          borderRadius: BorderRadius.circular(12.r),
+                        ),
+                        child: Text(
+                          isAr ? 'فتح واتساب' : 'Open WhatsApp',
+                          style: TextStyle(
+                            fontSize: 11.sp,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return const SizedBox.shrink();
+          }),
           // Messages List
           Expanded(
             child: Obx(() {

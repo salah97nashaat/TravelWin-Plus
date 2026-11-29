@@ -224,7 +224,12 @@ Future launchURL(String urlX) async {
 }
 
 void openWhatsApp(String text, String phone) {
-  launchURL('https://wa.me/$phone/?text=$text');
+  final cleanPhone = phone.replaceAll(RegExp(r'[^0-9]'), '');
+  final encodedText = Uri.encodeComponent(text);
+  final uri = cleanPhone.isNotEmpty
+      ? Uri.parse('https://wa.me/$cleanPhone?text=$encodedText')
+      : Uri.parse('https://wa.me/?text=$encodedText');
+  launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
 }
 
 bool get isRelease => kReleaseMode;

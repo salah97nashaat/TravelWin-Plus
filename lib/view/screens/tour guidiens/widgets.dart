@@ -593,6 +593,9 @@ class TourGuyWidget extends StatelessWidget {
                       guideName.value = currentGuide.user!.name!;
                       guideImage.value = currentGuide.user!.image!;
                       guidenceId.value = currentGuide.user!.id!.toInt();
+                      guidePhone.value = currentGuide.user?.mobile != null
+                          ? currentGuide.user!.mobile.toString()
+                          : '';
                       chatSubtitle.value =
                           isAr ? 'مرشد سياحي معتمد' : 'Verified Tour Guide';
                       final chatCtrl = Get.isRegistered<ChatController>()
