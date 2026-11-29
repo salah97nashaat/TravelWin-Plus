@@ -9,6 +9,7 @@ import 'package:travelwin/logic/controllers/guidence_controller.dart';
 import 'package:travelwin/models/Guidence.dart';
 import 'package:travelwin/utils/my_string.dart';
 import 'package:travelwin/utils/theme.dart';
+import 'package:travelwin/services/profile_services.dart';
 import 'package:travelwin/helpers/helper.dart';
 import 'package:travelwin/view/screens/tour%20guidiens/widgets.dart';
 
@@ -410,6 +411,27 @@ class _BookingState extends State<Booking> {
         final customerPhone = _phoneController.text.trim();
         final guideName = guide?.user?.name ?? '';
         final guidePhone = guide?.user?.mobile != null ? guide!.user!.mobile.toString() : '';
+
+        // 1. Send automatic in-app chat message directly to guide
+        if (guide?.user?.id != null) {
+          final automatedMsg = isAr
+              ? '🚀 تم تأكيد حجز رحلة جديدة معك عبر TravelWin!\n'
+                '• العميل: $customerName\n'
+                '• التواريخ: من ${_bookingController.form.value} إلى ${_bookingController.to.value} (${_bookingController.days.value} أيام)\n'
+                '• التكلفة الإجمالية: \$${_bookingController.price.value}\n'
+                '• رقم الواتساب المعتمد: $customerPhone'
+                '${_notesController.text.trim().isNotEmpty ? '\n• ملاحظات العميل: ${_notesController.text.trim()}' : ''}\n'
+                '• الدفع: نقداً أو تحويل عند بدء الرحلة'
+              : '🚀 New tour booking confirmed via TravelWin!\n'
+                '• Customer: $customerName\n'
+                '• Dates: ${_bookingController.form.value} to ${_bookingController.to.value} (${_bookingController.days.value} days)\n'
+                '• Total Price: \$${_bookingController.price.value}\n'
+                '• Verified WhatsApp: $customerPhone'
+                '${_notesController.text.trim().isNotEmpty ? '\n• Notes: ${_notesController.text.trim()}' : ''}\n'
+                '• Payment: Upon arrival';
+
+          RemoteServices.SendMessage(guide!.user!.id, automatedMsg, 'text');
+        }
 
         // Success Confirmation & Notification Dialog
         Get.dialog(
