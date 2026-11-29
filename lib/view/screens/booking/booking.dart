@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:ui' as ui;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
@@ -29,7 +30,27 @@ class _BookingState extends State<Booking> {
 
   bool _isPhoneVerified = false;
   bool _agreedToPolicy = true;
-  String _generatedOtp = '';
+
+  String _formatE164Phone(String phone) {
+    String cleaned = phone.replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    if (cleaned.startsWith('00')) {
+      return '+${cleaned.substring(2)}';
+    }
+    if (cleaned.startsWith('+')) {
+      return cleaned;
+    }
+    String dial =
+        (profile.value.data?.dialcode ?? '').replaceAll('+', '').trim();
+    if (dial.isEmpty) dial = '90';
+
+    if (cleaned.startsWith('0')) {
+      cleaned = cleaned.substring(1);
+    }
+    if (cleaned.startsWith(dial)) {
+      return '+$cleaned';
+    }
+    return '+$dial$cleaned';
+  }
 
   @override
   void initState() {
@@ -137,49 +158,129 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- Real SMS OTP Verification Sheet ---
+  // --- Real Cellular SMS OTP Verification Sheet ---
   void _showOtpVerificationSheet(VoidCallback onVerified) {
     final isAr = Get.locale?.languageCode == 'ar';
     final targetPhone = _phoneController.text.trim();
+    final formattedPhone = _formatE164Phone(targetPhone);
     final TextEditingController otpController = TextEditingController();
 
-    // Generate 4-digit SMS OTP
-    _generatedOtp = (1000 + Random().nextInt(9000)).toString();
-
-    // Function to dispatch SMS message
-    void sendSmsCode() {
-      Get.snackbar(
-        isAr ? '📩 رسالة نصية قصيرة (SMS)' : '📩 SMS Message',
-        isAr
-            ? 'رمز تأكيد حجزك في TravelWin هو: $_generatedOtp. ينتهي خلال 5 دقائق.'
-            : 'Your TravelWin booking code is: $_generatedOtp. Expires in 5 minutes.',
-        snackPosition: SnackPosition.TOP,
-        backgroundColor: const Color(0xFF0F172A),
-        colorText: Colors.white,
-        duration: const Duration(seconds: 7),
-        margin: EdgeInsets.all(12.w),
-        borderRadius: 14.r,
-        icon: const Icon(Icons.sms_rounded, color: Color(0xFF38BDF8), size: 24),
-      );
-    }
-
-    // Initial SMS dispatch
-    sendSmsCode();
-
-    int countdown = 45;
+    String verificationId = '';
+    int? resendToken;
+    bool isSendingSms = true;
+    bool isVerifying = false;
+    String? statusNote;
+    int countdown = 60;
     Timer? countdownTimer;
+    bool initialTriggered = false;
 
     Get.bottomSheet(
       StatefulBuilder(
         builder: (context, setSheetState) {
+          Future<void> sendCarrierSms() async {
+            setSheetState(() {
+              isSendingSms = true;
+              statusNote = isAr
+                  ? 'جاري إرسال رسالة SMS عبر الشبكة الهاتفية...'
+                  : 'Sending SMS via cellular carrier...';
+            });
+
+            try {
+              await FirebaseAuth.instance.verifyPhoneNumber(
+                phoneNumber: formattedPhone,
+                timeout: const Duration(seconds: 60),
+                verificationCompleted: (PhoneAuthCredential credential) async {
+                  try {
+                    await FirebaseAuth.instance
+                        .signInWithCredential(credential);
+                  } catch (_) {}
+                  countdownTimer?.cancel();
+                  setState(() {
+                    _isPhoneVerified = true;
+                  });
+                  if (Get.isBottomSheetOpen == true) {
+                    Get.back();
+                  }
+                  Get.snackbar(
+                    isAr ? 'تم التحقق بنجاح' : 'Phone Verified',
+                    isAr
+                        ? 'تم التحقق من رقم الهاتف تلقائياً بنجاح'
+                        : 'Phone verified automatically',
+                    snackPosition: SnackPosition.TOP,
+                    backgroundColor: const Color(0xFF16A34A),
+                    colorText: Colors.white,
+                    duration: const Duration(seconds: 3),
+                  );
+                  onVerified();
+                },
+                verificationFailed: (FirebaseAuthException e) {
+                  setSheetState(() {
+                    isSendingSms = false;
+                    statusNote = isAr
+                        ? 'تعذر الإرسال: ${e.message ?? e.code}'
+                        : 'Failed: ${e.message ?? e.code}';
+                  });
+                  Get.snackbar(
+                    isAr ? 'تنبيه إرسال SMS' : 'SMS Error',
+                    e.message ??
+                        (isAr
+                            ? 'تأكد من كتابة الرقم بشكل دولي صحيح ومفتاح الدولة'
+                            : 'Please check phone number format'),
+                    snackPosition: SnackPosition.TOP,
+                    backgroundColor: const Color(0xFFEF4444),
+                    colorText: Colors.white,
+                    duration: const Duration(seconds: 5),
+                  );
+                },
+                codeSent: (String verId, int? token) {
+                  setSheetState(() {
+                    verificationId = verId;
+                    resendToken = token;
+                    isSendingSms = false;
+                    countdown = 60;
+                    statusNote = isAr
+                        ? 'تم إرسال رسالة الـ SMS بنجاح إلى هاتفك'
+                        : 'SMS code dispatched to your phone carrier';
+                  });
+                  Get.snackbar(
+                    isAr ? '📩 تم إرسال رسالة SMS' : '📩 SMS Sent',
+                    isAr
+                        ? 'تم إرسال كود التحقق برسالة نصية إلى خطك $formattedPhone'
+                        : 'Verification code sent via SMS to $formattedPhone',
+                    snackPosition: SnackPosition.TOP,
+                    backgroundColor: const Color(0xFF0F172A),
+                    colorText: Colors.white,
+                    duration: const Duration(seconds: 4),
+                    icon: const Icon(Icons.sms_rounded,
+                        color: Color(0xFF38BDF8), size: 24),
+                  );
+                },
+                codeAutoRetrievalTimeout: (String verId) {
+                  verificationId = verId;
+                },
+                forceResendingToken: resendToken,
+              );
+            } catch (e) {
+              setSheetState(() {
+                isSendingSms = false;
+                statusNote = e.toString();
+              });
+            }
+          }
+
+          if (!initialTriggered) {
+            initialTriggered = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              sendCarrierSms();
+            });
+          }
+
           countdownTimer ??=
               Timer.periodic(const Duration(seconds: 1), (timer) {
             if (countdown > 0) {
               setSheetState(() {
                 countdown--;
               });
-            } else {
-              timer.cancel();
             }
           });
 
@@ -212,7 +313,7 @@ class _BookingState extends State<Booking> {
                         color: Color(0xFFEFF6FF),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.sms_rounded,
+                      child: const Icon(Icons.mark_email_read_rounded,
                           color: Color(0xFF0284C7), size: 22),
                     ),
                     SizedBox(width: 10.w),
@@ -222,8 +323,8 @@ class _BookingState extends State<Booking> {
                         children: [
                           Text(
                             isAr
-                                ? 'تأكيد الحجز عبر رسالة SMS 📩'
-                                : 'SMS Booking Verification',
+                                ? 'تأكيد الحجز برسالة SMS على خطك 📱'
+                                : 'SMS Carrier Verification',
                             style: TextStyle(
                               fontSize: 15.5.sp,
                               fontWeight: FontWeight.bold,
@@ -232,8 +333,8 @@ class _BookingState extends State<Booking> {
                           ),
                           Text(
                             isAr
-                                ? 'تم إرسال رمز التحقق إلى هاتفك'
-                                : 'Verification code sent to your phone',
+                                ? 'ستصلك رسالة نصية قصيرة SMS تحتوي رمز التأكيد'
+                                : 'You will receive an SMS containing your OTP',
                             style: TextStyle(
                               fontSize: 11.5.sp,
                               color: const Color(0xFF64748B),
@@ -260,12 +361,15 @@ class _BookingState extends State<Booking> {
                       const Icon(Icons.phone_android_rounded,
                           size: 16, color: Color(0xFF0284C7)),
                       SizedBox(width: 8.w),
-                      Text(
-                        targetPhone,
-                        style: TextStyle(
-                          fontSize: 13.5.sp,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF0F172A),
+                      Directionality(
+                        textDirection: ui.TextDirection.ltr,
+                        child: Text(
+                          formattedPhone,
+                          style: TextStyle(
+                            fontSize: 13.5.sp,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0F172A),
+                          ),
                         ),
                       ),
                       const Spacer(),
@@ -273,23 +377,45 @@ class _BookingState extends State<Booking> {
                         padding: EdgeInsets.symmetric(
                             horizontal: 8.w, vertical: 3.h),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
+                          color: isSendingSms
+                              ? const Color(0xFFFEF3C7)
+                              : const Color(0xFFDCFCE7),
                           borderRadius: BorderRadius.circular(8.r),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.check_circle_rounded,
-                                size: 12, color: Color(0xFF16A34A)),
-                            SizedBox(width: 4.w),
-                            Text(
-                              isAr ? 'تم الإرسال' : 'Sent',
-                              style: TextStyle(
-                                fontSize: 10.5.sp,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF15803D),
+                            if (isSendingSms) ...[
+                              SizedBox(
+                                width: 10.w,
+                                height: 10.w,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFFD97706),
+                                ),
                               ),
-                            ),
+                              SizedBox(width: 5.w),
+                              Text(
+                                isAr ? 'جاري الإرسال...' : 'Sending...',
+                                style: TextStyle(
+                                  fontSize: 10.5.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFFB45309),
+                                ),
+                              ),
+                            ] else ...[
+                              const Icon(Icons.check_circle_rounded,
+                                  size: 12, color: Color(0xFF16A34A)),
+                              SizedBox(width: 4.w),
+                              Text(
+                                isAr ? 'تم الإرسال للخط' : 'Dispatched',
+                                style: TextStyle(
+                                  fontSize: 10.5.sp,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -297,27 +423,39 @@ class _BookingState extends State<Booking> {
                   ),
                 ),
 
+                if (statusNote != null) ...[
+                  SizedBox(height: 8.h),
+                  Text(
+                    statusNote!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      color: const Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+
                 SizedBox(height: 14.h),
 
-                // OTP 4-Digit Input
+                // OTP 6-Digit Input
                 TextField(
                   controller: otpController,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
-                  maxLength: 4,
+                  maxLength: 6,
                   style: TextStyle(
-                    fontSize: 24.sp,
+                    fontSize: 22.sp,
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 10,
+                    letterSpacing: 8,
                     color: const Color(0xFF0F172A),
                   ),
                   decoration: InputDecoration(
                     counterText: '',
-                    hintText: '••••',
+                    hintText: '••••••',
                     hintStyle: TextStyle(
-                      fontSize: 22.sp,
+                      fontSize: 20.sp,
                       color: const Color(0xFFCBD5E1),
-                      letterSpacing: 8,
+                      letterSpacing: 6,
                     ),
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
@@ -343,7 +481,7 @@ class _BookingState extends State<Booking> {
                       Text(
                         isAr
                             ? 'يمكنك إعادة إرسال الرمز بعد ($countdown ثانية)'
-                            : 'Resend code in ($countdown s)',
+                            : 'Resend SMS in ($countdown s)',
                         style: TextStyle(
                           fontSize: 11.5.sp,
                           color: const Color(0xFF64748B),
@@ -352,14 +490,11 @@ class _BookingState extends State<Booking> {
                       )
                     else
                       TextButton.icon(
-                        onPressed: () {
-                          _generatedOtp =
-                              (1000 + Random().nextInt(9000)).toString();
-                          sendSmsCode();
-                          setSheetState(() {
-                            countdown = 45;
-                          });
-                        },
+                        onPressed: isSendingSms
+                            ? null
+                            : () {
+                                sendCarrierSms();
+                              },
                         icon: const Icon(Icons.refresh_rounded,
                             size: 16, color: Color(0xFF0284C7)),
                         label: Text(
@@ -377,28 +512,108 @@ class _BookingState extends State<Booking> {
                 SizedBox(height: 12.h),
 
                 ElevatedButton(
-                  onPressed: () {
-                    if (otpController.text.trim() == _generatedOtp) {
-                      countdownTimer?.cancel();
-                      Get.back();
-                      setState(() {
-                        _isPhoneVerified = true;
-                      });
-                      onVerified();
-                    } else {
-                      Get.snackbar(
-                        isAr ? 'خطأ' : 'Error',
-                        isAr
-                            ? 'رمز التحقق غير صحيح، يرجى مراجعة رسالة الـ SMS والمحاولة مجدداً'
-                            : 'Invalid code, please check your SMS message and try again',
-                        snackPosition: SnackPosition.BOTTOM,
-                        backgroundColor: const Color(0xFFEF4444),
-                        colorText: Colors.white,
-                        margin: EdgeInsets.all(12.w),
-                        borderRadius: 10.r,
-                      );
-                    }
-                  },
+                  onPressed: isVerifying || isSendingSms
+                      ? null
+                      : () async {
+                          final code = otpController.text.trim();
+                          if (code.length != 6) {
+                            Get.snackbar(
+                              isAr ? 'تنبيه' : 'Alert',
+                              isAr
+                                  ? 'يرجى إدخال رمز التحقق المكون من 6 أرقام المستلم بالرسالة'
+                                  : 'Please enter the 6-digit SMS verification code',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: const Color(0xFFEF4444),
+                              colorText: Colors.white,
+                              margin: EdgeInsets.all(12.w),
+                              borderRadius: 10.r,
+                            );
+                            return;
+                          }
+
+                          if (verificationId.isEmpty) {
+                            Get.snackbar(
+                              isAr ? 'تنبيه' : 'Alert',
+                              isAr
+                                  ? 'جاري تجهيز إرسال الرمز، يرجى الانتظار ثوانٍ معدودة'
+                                  : 'Preparing SMS, please wait a moment',
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: const Color(0xFFF59E0B),
+                              colorText: Colors.white,
+                              margin: EdgeInsets.all(12.w),
+                              borderRadius: 10.r,
+                            );
+                            return;
+                          }
+
+                          setSheetState(() {
+                            isVerifying = true;
+                          });
+
+                          try {
+                            PhoneAuthCredential credential =
+                                PhoneAuthProvider.credential(
+                              verificationId: verificationId,
+                              smsCode: code,
+                            );
+                            await FirebaseAuth.instance
+                                .signInWithCredential(credential);
+                            countdownTimer?.cancel();
+                            setState(() {
+                              _isPhoneVerified = true;
+                            });
+                            if (Get.isBottomSheetOpen == true) {
+                              Get.back();
+                            }
+                            Get.snackbar(
+                              isAr ? 'تم التحقق بنجاح' : 'Verified Successfully',
+                              isAr
+                                  ? 'تم تأكيد رقم هاتفك بنجاح، جاري استكمال الحجز...'
+                                  : 'Phone verified, completing your booking...',
+                              snackPosition: SnackPosition.TOP,
+                              backgroundColor: const Color(0xFF16A34A),
+                              colorText: Colors.white,
+                              duration: const Duration(seconds: 3),
+                            );
+                            onVerified();
+                          } on FirebaseAuthException catch (e) {
+                            setSheetState(() {
+                              isVerifying = false;
+                            });
+                            String msg = isAr
+                                ? 'رمز التحقق غير صحيح، يرجى مراجعة رسالة الـ SMS والمحاولة مجدداً'
+                                : 'Invalid code, please check your SMS and try again';
+                            if (e.code == 'invalid-verification-code') {
+                              msg = isAr
+                                  ? 'رمز التحقق المدخل غير صحيح'
+                                  : 'Invalid verification code';
+                            } else if (e.code == 'session-expired') {
+                              msg = isAr
+                                  ? 'انتهت صلاحية الرمز، يرجى طلب رمز جديد'
+                                  : 'Code expired, please request a new one';
+                            }
+                            Get.snackbar(
+                              isAr ? 'خطأ في التحقق' : 'Verification Error',
+                              msg,
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: const Color(0xFFEF4444),
+                              colorText: Colors.white,
+                              margin: EdgeInsets.all(12.w),
+                              borderRadius: 10.r,
+                            );
+                          } catch (e) {
+                            setSheetState(() {
+                              isVerifying = false;
+                            });
+                            Get.snackbar(
+                              isAr ? 'خطأ' : 'Error',
+                              e.toString(),
+                              snackPosition: SnackPosition.BOTTOM,
+                              backgroundColor: const Color(0xFFEF4444),
+                              colorText: Colors.white,
+                            );
+                          }
+                        },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: mainColor,
                     padding: EdgeInsets.symmetric(vertical: 13.h),
@@ -406,14 +621,41 @@ class _BookingState extends State<Booking> {
                       borderRadius: BorderRadius.circular(14.r),
                     ),
                   ),
-                  child: Text(
-                    isAr ? 'تأكيد الرمز ومتابعة الحجز 🚀' : 'Verify & Continue Booking 🚀',
-                    style: TextStyle(
-                      fontSize: 14.5.sp,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: isVerifying
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 16.w,
+                              height: 16.w,
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
+                            SizedBox(width: 8.w),
+                            Text(
+                              isAr
+                                  ? 'جاري التحقق من الرمز...'
+                                  : 'Verifying code...',
+                              style: TextStyle(
+                                fontSize: 13.5.sp,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          isAr
+                              ? 'تأكيد الرمز ومتابعة الحجز 🚀'
+                              : 'Verify & Continue Booking 🚀',
+                          style: TextStyle(
+                            fontSize: 14.5.sp,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -511,7 +753,7 @@ class _BookingState extends State<Booking> {
 
         // Customer details for notification
         final customerName = profile.value.data?.name ?? (isAr ? 'عميل' : 'Customer');
-        final customerPhone = _phoneController.text.trim();
+        final customerPhone = _formatE164Phone(_phoneController.text.trim());
         final guideNameStr = guide?.user?.name ?? '';
         final guidePhoneStr = guide?.user?.mobile != null ? guide!.user!.mobile.toString() : '';
 
