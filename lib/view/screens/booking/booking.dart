@@ -753,7 +753,6 @@ class _BookingState extends State<Booking> {
 
         // Customer details for notification
         final customerName = profile.value.data?.name ?? (isAr ? 'عميل' : 'Customer');
-        final customerPhone = _formatE164Phone(_phoneController.text.trim());
         final guideNameStr = guide?.user?.name ?? '';
         final guidePhoneStr = guide?.user?.mobile != null ? guide!.user!.mobile.toString() : '';
 
@@ -764,7 +763,6 @@ class _BookingState extends State<Booking> {
                 '• العميل: $customerName\n'
                 '• التواريخ: من ${_bookingController.form.value} إلى ${_bookingController.to.value} (${_bookingController.days.value} أيام)\n'
                 '• التكلفة الإجمالية: \$${_bookingController.price.value}\n'
-                '• رقم الهاتف المعتمد للجدية: $customerPhone\n'
                 '• التواصل والتنسيق: مباشرة داخل شات التطبيق لضمان الأمان والخصوصية 🔒'
                 '${_notesController.text.trim().isNotEmpty ? '\n• ملاحظات العميل: ${_notesController.text.trim()}' : ''}\n'
                 '• الدفع: نقداً أو تحويل عند بدء الرحلة'
@@ -772,7 +770,6 @@ class _BookingState extends State<Booking> {
                 '• Customer: $customerName\n'
                 '• Dates: ${_bookingController.form.value} to ${_bookingController.to.value} (${_bookingController.days.value} days)\n'
                 '• Total Price: \$${_bookingController.price.value}\n'
-                '• Verified Phone: $customerPhone\n'
                 '• Coordination: Strictly inside in-app chat for privacy 🔒'
                 '${_notesController.text.trim().isNotEmpty ? '\n• Notes: ${_notesController.text.trim()}' : ''}\n'
                 '• Payment: Upon arrival';
