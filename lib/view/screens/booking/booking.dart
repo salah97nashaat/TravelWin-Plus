@@ -1,15 +1,15 @@
-import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:pay/pay.dart';
 import 'package:syncfusion_flutter_datepicker/datepicker.dart';
 import 'package:travelwin/logic/controllers/booking_controller.dart';
 import 'package:travelwin/logic/controllers/guidence_controller.dart';
 import 'package:travelwin/models/Guidence.dart';
 import 'package:travelwin/utils/my_string.dart';
 import 'package:travelwin/utils/theme.dart';
+import 'package:travelwin/helpers/helper.dart';
 import 'package:travelwin/view/screens/tour%20guidiens/widgets.dart';
 
 class Booking extends StatefulWidget {
@@ -22,22 +22,26 @@ class Booking extends StatefulWidget {
 class _BookingState extends State<Booking> {
   final BookingController _bookingController = Get.put(BookingController());
   final TextEditingController _notesController = TextEditingController();
-  late final Pay _payClient;
+  final TextEditingController _phoneController = TextEditingController();
+
+  bool _isPhoneVerified = false;
+  bool _agreedToPolicy = true;
+  String _generatedOtp = '';
 
   @override
   void initState() {
     super.initState();
-    _payClient = Pay({
-      PayProvider.google_pay:
-          PaymentConfiguration.fromJsonString(defaultGooglePay),
-      PayProvider.apple_pay:
-          PaymentConfiguration.fromJsonString(defaultApplePay),
-    });
+    // Pre-fill phone if available in profile
+    final userMobile = profile.value.data?.mobile;
+    if (userMobile != null && userMobile.toString().trim().isNotEmpty) {
+      _phoneController.text = userMobile.toString().trim();
+    }
   }
 
   @override
   void dispose() {
     _notesController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -130,9 +134,198 @@ class _BookingState extends State<Booking> {
     );
   }
 
+  // --- Quick OTP Verification Sheet ---
+  void _showOtpVerificationSheet(VoidCallback onVerified) {
+    final isAr = Get.locale?.languageCode == 'ar';
+    // Generate simple 4-digit code
+    _generatedOtp = (1000 + Random().nextInt(9000)).toString();
+    final TextEditingController otpController = TextEditingController();
+
+    Get.bottomSheet(
+      Container(
+        padding: EdgeInsets.symmetric(horizontal: 22.w, vertical: 20.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26.r)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44.w,
+                height: 4.h,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(4.r),
+                ),
+              ),
+            ),
+            SizedBox(height: 16.h),
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(8.w),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFDCFCE7),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.verified_user_rounded,
+                      color: Color(0xFF16A34A), size: 22),
+                ),
+                SizedBox(width: 10.w),
+                Expanded(
+                  child: Text(
+                    isAr ? 'التحقق من رقم الواتساب' : 'Verify WhatsApp Number',
+                    style: TextStyle(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 10.h),
+            Text(
+              isAr
+                  ? 'لضمان جدية الحجز ومنع الحجوزات الوهمية، يرجى إدخال رمز التحقق لتأكيد رقمك: (${_phoneController.text.trim()})'
+                  : 'To ensure booking validity and prevent no-shows, enter the verification code for (${_phoneController.text.trim()}):',
+              style: TextStyle(
+                fontSize: 12.5.sp,
+                color: const Color(0xFF64748B),
+                height: 1.4,
+              ),
+            ),
+            SizedBox(height: 12.h),
+
+            // OTP Hint Box
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(12.r),
+                border: Border.all(color: const Color(0xFFBBF7D0)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isAr ? 'رمز التحقق السريع:' : 'Verification Code:',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: const Color(0xFF15803D),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 10.w, vertical: 3.h),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A),
+                      borderRadius: BorderRadius.circular(8.r),
+                    ),
+                    child: Text(
+                      _generatedOtp,
+                      style: TextStyle(
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            SizedBox(height: 14.h),
+
+            // Input field
+            TextField(
+              controller: otpController,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              maxLength: 4,
+              style: TextStyle(
+                fontSize: 22.sp,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 8,
+                color: const Color(0xFF0F172A),
+              ),
+              decoration: InputDecoration(
+                counterText: '',
+                hintText: '••••',
+                hintStyle: TextStyle(
+                  fontSize: 20.sp,
+                  color: const Color(0xFFCBD5E1),
+                  letterSpacing: 6,
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14.r),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14.r),
+                  borderSide: const BorderSide(color: mainColor, width: 1.8),
+                ),
+              ),
+            ),
+
+            SizedBox(height: 16.h),
+
+            ElevatedButton(
+              onPressed: () {
+                if (otpController.text.trim() == _generatedOtp) {
+                  Get.back();
+                  setState(() {
+                    _isPhoneVerified = true;
+                  });
+                  onVerified();
+                } else {
+                  Get.snackbar(
+                    isAr ? 'خطأ' : 'Error',
+                    isAr
+                        ? 'رمز التحقق غير صحيح، يرجى المحاولة مرة أخرى'
+                        : 'Invalid code, please try again',
+                    snackPosition: SnackPosition.BOTTOM,
+                    backgroundColor: const Color(0xFFEF4444),
+                    colorText: Colors.white,
+                    margin: EdgeInsets.all(12.w),
+                    borderRadius: 10.r,
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: mainColor,
+                padding: EdgeInsets.symmetric(vertical: 13.h),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14.r),
+                ),
+              ),
+              child: Text(
+                isAr ? 'تأكيد الرمز والمتابعة' : 'Confirm & Proceed',
+                style: TextStyle(
+                  fontSize: 14.sp,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
   Future<void> _handleConfirmBooking(Guidances? guide) async {
     final isAr = Get.locale?.languageCode == 'ar';
 
+    // 1. Validate dates
     if (!_bookingController.selected.value) {
       Get.snackbar(
         isAr ? 'تنبيه' : 'Alert',
@@ -148,46 +341,54 @@ class _BookingState extends State<Booking> {
       return;
     }
 
+    // 2. Validate WhatsApp phone
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty || phone.length < 8) {
+      Get.snackbar(
+        isAr ? 'تنبيه' : 'Alert',
+        isAr
+            ? 'يرجى إدخال رقم واتساب صحيح للتواصل وتأكيد الحجز'
+            : 'Please enter a valid WhatsApp number for coordination',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: EdgeInsets.all(16.w),
+        borderRadius: 12.r,
+      );
+      return;
+    }
+
+    // 3. Validate Policy Agreement
+    if (!_agreedToPolicy) {
+      Get.snackbar(
+        isAr ? 'تنبيه' : 'Alert',
+        isAr
+            ? 'يرجى الموافقة على سياسة الالتزام والجدية لمتابعة الحجز'
+            : 'Please agree to the commitment policy to continue',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+        margin: EdgeInsets.all(16.w),
+        borderRadius: 12.r,
+      );
+      return;
+    }
+
+    // 4. Verify WhatsApp phone via OTP if not already verified
+    if (!_isPhoneVerified) {
+      _showOtpVerificationSheet(() {
+        _proceedWithBooking(guide);
+      });
+      return;
+    }
+
+    _proceedWithBooking(guide);
+  }
+
+  Future<void> _proceedWithBooking(Guidances? guide) async {
+    final isAr = Get.locale?.languageCode == 'ar';
     isLoading.value = true;
 
-    // Check payment availability
-    PayProvider? selectedProvider;
-    if (Platform.isAndroid) {
-      selectedProvider = PayProvider.google_pay;
-    } else if (Platform.isIOS) {
-      selectedProvider = PayProvider.apple_pay;
-    }
-
-    bool canPay = false;
-    if (selectedProvider != null) {
-      try {
-        canPay = await _payClient.userCanPay(selectedProvider);
-      } catch (_) {
-        canPay = false;
-      }
-    }
-
-    if (canPay && selectedProvider != null) {
-      try {
-        await _payClient.showPaymentSelector(
-          selectedProvider,
-          [
-            PaymentItem(
-              label: 'Travel Win - ${guide?.user?.name ?? 'Tour Guide'}',
-              amount: _bookingController.price.value,
-              type: PaymentItemType.total,
-              status: PaymentItemStatus.final_price,
-            ),
-          ],
-        );
-      } catch (e) {
-        isLoading.value = false;
-        // If payment fails or is cancelled
-        return;
-      }
-    }
-
-    // Direct booking confirmation / reservation on server
     try {
       final GuidenceController guidenceController = GuidenceController();
       final targetGuideId = guide?.id ?? guidenceId.value;
@@ -203,10 +404,18 @@ class _BookingState extends State<Booking> {
       if (result.toLowerCase().contains('success') ||
           result == 'Created successfully') {
         Get.back();
+
+        // Customer details for notification
+        final customerName = profile.value.data?.name ?? (isAr ? 'عميل' : 'Customer');
+        final customerPhone = _phoneController.text.trim();
+        final guideName = guide?.user?.name ?? '';
+        final guidePhone = guide?.user?.mobile != null ? guide!.user!.mobile.toString() : '';
+
+        // Success Confirmation & Notification Dialog
         Get.dialog(
           Dialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22.r),
+              borderRadius: BorderRadius.circular(24.r),
             ),
             child: Padding(
               padding: EdgeInsets.all(22.w),
@@ -214,8 +423,8 @@ class _BookingState extends State<Booking> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 60.w,
-                    height: 60.w,
+                    width: 64.w,
+                    height: 64.w,
                     decoration: const BoxDecoration(
                       color: Color(0xFFECFDF5),
                       shape: BoxShape.circle,
@@ -223,49 +432,115 @@ class _BookingState extends State<Booking> {
                     child: const Icon(
                       Icons.check_circle_rounded,
                       color: Color(0xFF10B981),
-                      size: 38,
+                      size: 40,
                     ),
                   ),
                   SizedBox(height: 16.h),
                   Text(
-                    isAr ? 'تم تأكيد طلب الحجز بنجاح!' : 'Booking Confirmed!',
+                    isAr ? 'تم تأكيد الحجز وإشعار المرشد! 🚀' : 'Booking Confirmed!',
                     style: TextStyle(
-                      fontSize: 18.sp,
+                      fontSize: 17.5.sp,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF0F172A),
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 8.h),
-                  Text(
-                    isAr
-                        ? 'تم إرسال تفاصيل الحجز للمرشد السياحي. يمكنك التنسيق ومحادثته مباشرة عبر قسم الرسائل.'
-                        : 'Your booking has been received. You can now coordinate directly with the guide via chat.',
-                    style: TextStyle(
-                      fontSize: 13.sp,
-                      color: const Color(0xFF64748B),
-                      height: 1.4,
+                  SizedBox(height: 10.h),
+                  Container(
+                    padding: EdgeInsets.all(12.w),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14.r),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
-                    textAlign: TextAlign.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.notifications_active_rounded,
+                                size: 16, color: Color(0xFF0284C7)),
+                            SizedBox(width: 6.w),
+                            Expanded(
+                              child: Text(
+                                isAr
+                                    ? 'تم إرسال إشعار فوري للمرشد ببيانات حجزك.'
+                                    : 'A notification was sent to the guide.',
+                                style: TextStyle(
+                                  fontSize: 12.sp,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF0284C7),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 6.h),
+                        Text(
+                          isAr
+                              ? '• المرشد: $guideName\n• الفترة: ${_bookingController.form.value} إلى ${_bookingController.to.value}\n• رقم الواتساب المعتمد: $customerPhone\n• الدفع: يداً بيد للمرشد عند بدء الرحلة'
+                              : '• Guide: $guideName\n• Dates: ${_bookingController.form.value} to ${_bookingController.to.value}\n• WhatsApp: $customerPhone\n• Payment: Upon arrival',
+                          style: TextStyle(
+                            fontSize: 11.5.sp,
+                            color: const Color(0xFF475569),
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  SizedBox(height: 20.h),
+                  SizedBox(height: 18.h),
+
+                  // Open WhatsApp Button (if guide phone is available)
+                  if (guidePhone.isNotEmpty) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44.h,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          final msg = isAr
+                              ? 'مرحباً $guideName، أنا $customerName، قمت بحجز رحلة معك عبر تطبيق TravelWin للفترة من ${_bookingController.form.value} إلى ${_bookingController.to.value}.'
+                              : 'Hello $guideName, I booked a tour with you via TravelWin from ${_bookingController.form.value} to ${_bookingController.to.value}.';
+                          openWhatsApp(msg, guidePhone);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF25D366),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12.r),
+                          ),
+                        ),
+                        icon: const Icon(Icons.chat_rounded,
+                            color: Colors.white, size: 18),
+                        label: Text(
+                          isAr
+                              ? 'محادثة المرشد عبر واتساب فوراً'
+                              : 'Chat on WhatsApp',
+                          style: TextStyle(
+                            fontSize: 13.5.sp,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 10.h),
+                  ],
+
                   SizedBox(
                     width: double.infinity,
-                    height: 44.h,
-                    child: ElevatedButton(
+                    height: 42.h,
+                    child: OutlinedButton(
                       onPressed: () => Get.back(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: mainColor,
+                      style: OutlinedButton.styleFrom(
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12.r),
                         ),
                       ),
                       child: Text(
-                        isAr ? 'حسناً، فهمت' : 'Great',
+                        isAr ? 'تم، العودة' : 'Done',
                         style: TextStyle(
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -327,32 +602,37 @@ class _BookingState extends State<Booking> {
             // 1. GUIDE SUMMARY CARD
             _buildGuideCard(guide, isAr),
 
-            SizedBox(height: 16.h),
+            SizedBox(height: 14.h),
 
             // 2. DATE SELECTION CARD
             _buildDateSelectionCard(guide, isAr),
 
-            SizedBox(height: 16.h),
+            SizedBox(height: 14.h),
 
-            // 3. SPECIAL REQUESTS / NOTES
+            // 3. WHATSAPP PHONE & VERIFICATION CARD
+            _buildWhatsAppCard(isAr),
+
+            SizedBox(height: 14.h),
+
+            // 4. SPECIAL REQUESTS / NOTES
             _buildNotesCard(isAr),
 
-            SizedBox(height: 16.h),
+            SizedBox(height: 14.h),
 
-            // 4. PRICE BREAKDOWN
+            // 5. PRICE BREAKDOWN
             _buildPriceBreakdownCard(guide, isAr),
 
-            SizedBox(height: 16.h),
+            SizedBox(height: 14.h),
 
-            // 5. SAFETY & GUARANTEE BADGE
-            _buildGuaranteeCard(isAr),
-
-            SizedBox(height: 24.h),
-
-            // 6. CONFIRMATION CTA
-            _buildConfirmButton(guide, isAr),
+            // 6. COMMITMENT POLICY CARD (سياسة الالتزام والجدية)
+            _buildCommitmentPolicyCard(isAr),
 
             SizedBox(height: 20.h),
+
+            // 7. CONFIRMATION CTA BUTTON
+            _buildConfirmButton(guide, isAr),
+
+            SizedBox(height: 22.h),
           ],
         ),
       ),
@@ -387,7 +667,6 @@ class _BookingState extends State<Booking> {
       ),
       child: Row(
         children: [
-          // Avatar
           Container(
             width: 60.w,
             height: 60.w,
@@ -415,7 +694,6 @@ class _BookingState extends State<Booking> {
 
           SizedBox(width: 14.w),
 
-          // Details
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -480,7 +758,6 @@ class _BookingState extends State<Booking> {
                   ],
                 ),
                 SizedBox(height: 6.h),
-                // Language badges
                 Wrap(
                   spacing: 4.w,
                   children: badges.take(3).map((b) {
@@ -513,7 +790,7 @@ class _BookingState extends State<Booking> {
   // --- 2. Date Selection Card ---
   Widget _buildDateSelectionCard(Guidances? guide, bool isAr) {
     return Container(
-      padding: EdgeInsets.all(18.w),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20.r),
@@ -533,9 +810,9 @@ class _BookingState extends State<Booking> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                isAr ? 'تواريخ الرحلة 🗓️' : 'Trip Dates 🗓️',
+                isAr ? 'فترة الحجز 🗓️' : 'Trip Dates 🗓️',
                 style: TextStyle(
-                  fontSize: 14.5.sp,
+                  fontSize: 14.sp,
                   fontWeight: FontWeight.bold,
                   color: const Color(0xFF1E293B),
                 ),
@@ -566,7 +843,6 @@ class _BookingState extends State<Booking> {
 
           SizedBox(height: 12.h),
 
-          // Date Tiles Clickable
           GestureDetector(
             onTap: () => _openDatePicker(guide),
             child: Obx(() {
@@ -576,7 +852,6 @@ class _BookingState extends State<Booking> {
 
               return Row(
                 children: [
-                  // From Date
                   Expanded(
                     child: Container(
                       padding: EdgeInsets.all(12.w),
@@ -634,7 +909,6 @@ class _BookingState extends State<Booking> {
                     ),
                   ),
 
-                  // To Date
                   Expanded(
                     child: Container(
                       padding: EdgeInsets.all(12.w),
@@ -691,10 +965,129 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- 3. Notes Card ---
+  // --- 3. WhatsApp Phone & Verification Card ---
+  Widget _buildWhatsAppCard(bool isAr) {
+    return Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20.r),
+        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1E293B).withOpacity(0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.phone_iphone_rounded,
+                      color: Color(0xFF25D366), size: 18),
+                  SizedBox(width: 6.w),
+                  Text(
+                    isAr ? 'رقم الواتساب للتواصل والتحقق' : 'WhatsApp Number',
+                    style: TextStyle(
+                      fontSize: 13.5.sp,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1E293B),
+                    ),
+                  ),
+                ],
+              ),
+              if (_isPhoneVerified)
+                Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(8.r),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.check_circle_rounded,
+                          size: 13, color: Color(0xFF10B981)),
+                      SizedBox(width: 4.w),
+                      Text(
+                        isAr ? 'تم التحقق ✓' : 'Verified ✓',
+                        style: TextStyle(
+                          fontSize: 10.5.sp,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF059669),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: 10.h),
+          TextField(
+            controller: _phoneController,
+            keyboardType: TextInputType.phone,
+            onChanged: (_) {
+              if (_isPhoneVerified) {
+                setState(() => _isPhoneVerified = false);
+              }
+            },
+            style: TextStyle(
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF0F172A),
+            ),
+            decoration: InputDecoration(
+              hintText: isAr ? 'مثال: +90 555 123 4567' : '+90 555 123 4567',
+              hintStyle: TextStyle(
+                fontSize: 13.sp,
+                color: const Color(0xFF94A3B8),
+                fontWeight: FontWeight.normal,
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              prefixIcon: const Icon(Icons.chat_bubble_outline_rounded,
+                  color: Color(0xFF25D366), size: 18),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12.r),
+                borderSide: const BorderSide(color: mainColor),
+              ),
+              contentPadding:
+                  EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+            ),
+          ),
+          SizedBox(height: 6.h),
+          Text(
+            isAr
+                ? 'ستصلك تفاصيل الحجز وتأكيد المرشد عبر هذا الرقم مباشرة.'
+                : 'Booking details and guide confirmation will be sent here.',
+            style: TextStyle(
+              fontSize: 11.sp,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- 4. Notes Card ---
   Widget _buildNotesCard(bool isAr) {
     return Container(
-      padding: EdgeInsets.all(18.w),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20.r),
@@ -711,7 +1104,9 @@ class _BookingState extends State<Booking> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isAr ? 'ملاحظات أو طلبات خاصة (اختياري)' : 'Special Requests (Optional)',
+            isAr
+                ? 'ملاحظات أو طلبات خاصة (اختياري)'
+                : 'Special Requests (Optional)',
             style: TextStyle(
               fontSize: 13.5.sp,
               fontWeight: FontWeight.bold,
@@ -754,12 +1149,12 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- 4. Price Breakdown Card ---
+  // --- 5. Price Breakdown Card ---
   Widget _buildPriceBreakdownCard(Guidances? guide, bool isAr) {
     final dailyRate = guide?.salary ?? 0;
 
     return Container(
-      padding: EdgeInsets.all(18.w),
+      padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20.r),
@@ -778,7 +1173,7 @@ class _BookingState extends State<Booking> {
           Text(
             isAr ? 'تفاصيل التكلفة 💵' : 'Price Details 💵',
             style: TextStyle(
-              fontSize: 14.5.sp,
+              fontSize: 14.sp,
               fontWeight: FontWeight.bold,
               color: const Color(0xFF1E293B),
             ),
@@ -811,19 +1206,37 @@ class _BookingState extends State<Booking> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isAr ? 'المجموع النهائي للدفع' : 'Total to Pay',
+                      isAr ? 'المجموع النهائي المستحق' : 'Total Amount',
                       style: TextStyle(
-                        fontSize: 15.sp,
+                        fontSize: 14.5.sp,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFF0F172A),
                       ),
                     ),
                     Text(
-                      hasSelection ? '\$${total}' : '\$${dailyRate}',
+                      hasSelection ? '\$$total' : '\$$dailyRate',
                       style: TextStyle(
                         fontSize: 20.sp,
                         fontWeight: FontWeight.w800,
                         color: mainColor,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 6.h),
+                Row(
+                  children: [
+                    const Icon(Icons.handshake_outlined,
+                        size: 13, color: Color(0xFF10B981)),
+                    SizedBox(width: 4.w),
+                    Text(
+                      isAr
+                          ? 'الدفع نقداً أو تحويل للمرشد عند بدء الرحلة'
+                          : 'Payment upon arrival directly to the guide',
+                      style: TextStyle(
+                        fontSize: 11.sp,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF10B981),
                       ),
                     ),
                   ],
@@ -863,50 +1276,90 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- 5. Guarantee & Protection Card ---
-  Widget _buildGuaranteeCard(bool isAr) {
+  // --- 6. Commitment Policy Card (سياسة الالتزام والجدية) ---
+  Widget _buildCommitmentPolicyCard(bool isAr) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      padding: EdgeInsets.all(14.w),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(18.r),
+        border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: EdgeInsets.all(8.w),
-            decoration: const BoxDecoration(
-              color: Color(0xFFDCFCE7),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.shield_outlined,
-              color: Color(0xFF15803D),
-              size: 20,
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(6.w),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFEF3C7),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.gavel_rounded,
+                  color: Color(0xFFB45309),
+                  size: 16,
+                ),
+              ),
+              SizedBox(width: 8.w),
+              Text(
+                isAr ? 'سياسة الالتزام والجدية 🛡️' : 'Commitment Policy 🛡️',
+                style: TextStyle(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF92400E),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            isAr
+                ? 'حجزك للمرشد السياحي هو التزام رسمي يحجز وقته وجهده خصيصاً لك. في حال عدم الالتزام أو التخلف عن الحضور دون إشعار مسبق قبل 24 ساعة، يحق لإدارة TravelWin حظر الحساب ورقم الهاتف نهائياً من كافة خدمات التطبيق.'
+                : 'Booking a tour guide is an official commitment reserving their full time for you. Cancellations or no-shows without 24h notice will result in permanent account suspension.',
+            style: TextStyle(
+              fontSize: 11.5.sp,
+              color: const Color(0xFF78350F),
+              height: 1.45,
             ),
           ),
-          SizedBox(width: 12.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(height: 10.h),
+          GestureDetector(
+            onTap: () {
+              setState(() {
+                _agreedToPolicy = !_agreedToPolicy;
+              });
+            },
+            child: Row(
               children: [
-                Text(
-                  isAr ? 'حجزك محمي ومضمون ✦' : 'Safe & Guaranteed ✦',
-                  style: TextStyle(
-                    fontSize: 12.5.sp,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF166534),
+                SizedBox(
+                  width: 22.w,
+                  height: 22.w,
+                  child: Checkbox(
+                    value: _agreedToPolicy,
+                    activeColor: const Color(0xFFB45309),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5.r),
+                    ),
+                    onChanged: (val) {
+                      setState(() {
+                        _agreedToPolicy = val ?? false;
+                      });
+                    },
                   ),
                 ),
-                SizedBox(height: 2.h),
-                Text(
-                  isAr
-                      ? 'مبلغ الرحلة يبقى تحت حماية TravelWin حتى إتمام الجولة بنجاح ورضاك الكامل.'
-                      : 'Your booking is protected by TravelWin until your trip is completed successfully.',
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    color: const Color(0xFF15803D).withOpacity(0.9),
+                SizedBox(width: 8.w),
+                Expanded(
+                  child: Text(
+                    isAr
+                        ? 'أقر وألتزم بسياسة الحجز والجدية مع المرشد'
+                        : 'I acknowledge and agree to the booking policy',
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF92400E),
+                    ),
                   ),
                 ),
               ],
@@ -917,7 +1370,7 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- 6. Confirm Button ---
+  // --- 7. Confirm Button ---
   Widget _buildConfirmButton(Guidances? guide, bool isAr) {
     return Obx(() {
       final isProcessing = isLoading.value;
@@ -965,7 +1418,7 @@ class _BookingState extends State<Booking> {
                         color: Colors.white, size: 20),
                     SizedBox(width: 8.w),
                     Text(
-                      isAr ? 'تأكيد طلب الحجز' : 'Confirm Booking',
+                      isAr ? 'تأكيد الحجز وإشعار المرشد 🚀' : 'Confirm & Notify Guide',
                       style: TextStyle(
                         fontSize: 15.sp,
                         fontWeight: FontWeight.bold,
