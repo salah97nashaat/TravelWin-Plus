@@ -207,7 +207,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final AdController adController = Get.find();
   @override
   Widget build(BuildContext context) {
-    String token = authBox.read('token').toString();
     Future<bool> showExitPopup() async {
       return await showDialog(
             //show confirm dialogue
@@ -1255,7 +1254,7 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
             onTapCancel: () => setState(() => _isPressed = false),
             borderRadius: BorderRadius.circular(14.r),
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
+              padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 5.h),
               child: Row(
                 children: [
                   AnimatedBuilder(
@@ -1264,7 +1263,7 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
                       return Transform.scale(
                         scale: _pulseAnimation.value,
                         child: Container(
-                          padding: EdgeInsets.all(8.w),
+                          padding: EdgeInsets.all(6.w),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: widget.gradientColors,
@@ -1276,7 +1275,7 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
                               BoxShadow(
                                 color: widget.gradientColors.first
                                     .withOpacity(0.35 * _pulseAnimation.value),
-                                blurRadius: 6 * _pulseAnimation.value,
+                                blurRadius: 5 * _pulseAnimation.value,
                                 offset: const Offset(0, 2),
                               ),
                             ],
@@ -1284,13 +1283,13 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
                           child: Icon(
                             widget.icon,
                             color: Colors.white,
-                            size: 21.sp,
+                            size: 17.sp,
                           ),
                         ),
                       );
                     },
                   ),
-                  SizedBox(width: 8.w),
+                  SizedBox(width: 6.w),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1299,33 +1298,36 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
                         Row(
                           children: [
                             Flexible(
-                              child: Text(
-                                widget.title.tr,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13.5.sp,
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF0F172A),
-                                  height: 1.15,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  widget.title.tr,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 11.5.sp,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF0F172A),
+                                    height: 1.15,
+                                  ),
                                 ),
                               ),
                             ),
                             if (widget.badge != null) ...[
-                              SizedBox(width: 5.w),
+                              SizedBox(width: 4.w),
                               Container(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: 5.w, vertical: 2.h),
+                                    horizontal: 4.w, vertical: 1.5.h),
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
                                     colors: [Color(0xFFEC4899), Color(0xFFF43F5E)],
                                   ),
-                                  borderRadius: BorderRadius.circular(6.r),
+                                  borderRadius: BorderRadius.circular(5.r),
                                 ),
                                 child: Text(
                                   widget.badge!,
                                   style: TextStyle(
-                                    fontSize: 9.sp,
+                                    fontSize: 8.sp,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                     height: 1.1,
@@ -1336,13 +1338,13 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
                           ],
                         ),
                         if (widget.subtitle != null) ...[
-                          SizedBox(height: 2.5.h),
+                          SizedBox(height: 2.h),
                           Text(
                             widget.subtitle!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 10.5.sp,
+                              fontSize: 9.5.sp,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFF475569),
                               height: 1.15,
@@ -1354,8 +1356,8 @@ class _HomeActionWideItemState extends State<HomeActionWideItem>
                   ),
                   Icon(
                     Icons.arrow_forward_ios_rounded,
-                    size: 13.5.sp,
-                    color: widget.gradientColors.first.withOpacity(0.6),
+                    size: 11.sp,
+                    color: widget.gradientColors.first.withOpacity(0.5),
                   ),
                 ],
               ),

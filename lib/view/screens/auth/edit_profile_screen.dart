@@ -41,9 +41,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   final TextEditingController mobileController = TextEditingController();
 
-  String codeCountry = profile.value.data!.country_code;
+  String codeCountry = (profile.value.data?.country_code != null &&
+          profile.value.data!.country_code.isNotEmpty)
+      ? profile.value.data!.country_code
+      : 'TR';
 
-  String dialcode = profile.value.data!.dialcode;
+  String dialcode = (profile.value.data?.dialcode != null &&
+          profile.value.data!.dialcode.isNotEmpty)
+      ? profile.value.data!.dialcode
+      : '+90';
   Rx<XFile?> image = XFile('').obs;
   final ImagePicker _picker = ImagePicker();
   @override
@@ -92,7 +98,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   () => Stack(
                     children: [
                       image.value!.path == ''
-                          ? profile.value.data!.image == ''
+                          ? (profile.value.data?.image == null ||
+                                  profile.value.data!.image.isEmpty ||
+                                  profile.value.data!.image == 'null' ||
+                                  profile.value.data!.image.endsWith('/public/') ||
+                                  Uri.tryParse(profile.value.data!.image)?.hasScheme != true)
                               ? SvgPicture.asset('assets/images/person.svg')
                               : ClipRRect(
                                   child: InkWell(
@@ -199,7 +209,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 10.w),
                       child: IntlPhoneField(
                         controller: editProfileController.mobileController,
-                        initialCountryCode: profile.value.data!.country_code,
+                        initialCountryCode: codeCountry.isNotEmpty ? codeCountry : 'TR',
                         decoration: InputDecoration(
                           labelText: 'Phone Number'.tr,
                           border: UnderlineInputBorder(

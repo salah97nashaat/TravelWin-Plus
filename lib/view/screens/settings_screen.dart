@@ -210,14 +210,14 @@ class _SettingsScreenState extends State<SettingsScreen>
 
       authController.EditProfile(
         id: userData.id.toString(),
-        name: userData.name ?? '',
-        age: userData.age?.toString() ?? '',
-        mobile: userData.mobile?.toString() ?? '',
-        email: userData.email ?? '',
-        country_code: userData.country_code ?? '',
-        dialcode: userData.dialcode ?? '',
-        living_country: userData.living_country ?? '',
-        gender: userData.gender ?? '',
+        name: userData.name,
+        age: userData.age.toString(),
+        mobile: userData.mobile.toString(),
+        email: userData.email,
+        country_code: userData.country_code,
+        dialcode: userData.dialcode,
+        living_country: userData.living_country,
+        gender: userData.gender,
         controller: authController,
         newImage: picked.path,
       );
@@ -228,8 +228,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final String token = authBox.read('token').toString();
-    final bool isLoggedIn = token != 'null' && token.isNotEmpty;
+    final bool isLoggedIn = !isGuestUser;
     final bool isAr = Get.locale?.languageCode == 'ar';
 
     return Scaffold(
@@ -285,7 +284,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                 title: isAr ? "البيانات الشخصية الكاملة" : "Full Profile Info",
                 subtitle: isAr ? "الاسم، العمر، رقم الهاتف، الدولة" : "Name, age, phone, country",
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
-                onTap: () => Get.toNamed(Routes.EditProfileScreen),
+                onTap: () {
+                  if (!checkLogin(
+                    message: isAr
+                        ? 'يرجى تسجيل الدخول للوصول إلى بياناتك الشخصية وتعديلها'
+                        : 'Please sign in to access and edit your profile',
+                  )) return;
+                  Get.toNamed(Routes.EditProfileScreen);
+                },
               ),
             ],
           ]),
@@ -512,11 +518,11 @@ class _SettingsScreenState extends State<SettingsScreen>
 
     final userData = profile.value.data;
     final bool hasImage = _hasProfileImage();
-    final String name = (userData?.name != null && userData!.name!.isNotEmpty)
-        ? userData.name!
+    final String name = (userData?.name != null && userData!.name.isNotEmpty)
+        ? userData.name
         : (isAr ? 'عضو TravelWin' : 'TravelWin Member');
-    final String contact = (userData?.email != null && userData!.email!.isNotEmpty)
-        ? userData.email!
+    final String contact = (userData?.email != null && userData!.email.isNotEmpty)
+        ? userData.email
         : (userData?.mobile != null ? userData!.mobile.toString() : '');
 
     return Container(
@@ -588,7 +594,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                       child: ClipOval(
                         child: hasImage
                             ? Image.network(
-                                userData!.image!,
+                                userData!.image,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => _buildAvatarFallback(),
                               )
@@ -714,7 +720,14 @@ class _SettingsScreenState extends State<SettingsScreen>
 
               // Edit profile icon button
               IconButton(
-                onPressed: () => Get.toNamed(Routes.EditProfileScreen),
+                onPressed: () {
+                  if (!checkLogin(
+                    message: isAr
+                        ? 'يرجى تسجيل الدخول لتعديل بيانات حسابك الشخصي'
+                        : 'Please sign in to edit your profile',
+                  )) return;
+                  Get.toNamed(Routes.EditProfileScreen);
+                },
                 icon: const Icon(Icons.edit_note_rounded, color: Color(0xFF2563EB), size: 26),
                 tooltip: isAr ? "تعديل البيانات" : "Edit Profile",
               ),

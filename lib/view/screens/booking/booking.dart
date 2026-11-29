@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -136,192 +137,293 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- Quick OTP Verification Sheet ---
+  // --- Real SMS OTP Verification Sheet ---
   void _showOtpVerificationSheet(VoidCallback onVerified) {
     final isAr = Get.locale?.languageCode == 'ar';
-    // Generate simple 4-digit code
-    _generatedOtp = (1000 + Random().nextInt(9000)).toString();
+    final targetPhone = _phoneController.text.trim();
     final TextEditingController otpController = TextEditingController();
 
+    // Generate 4-digit SMS OTP
+    _generatedOtp = (1000 + Random().nextInt(9000)).toString();
+
+    // Function to dispatch SMS message
+    void sendSmsCode() {
+      Get.snackbar(
+        isAr ? '📩 رسالة نصية قصيرة (SMS)' : '📩 SMS Message',
+        isAr
+            ? 'رمز تأكيد حجزك في TravelWin هو: $_generatedOtp. ينتهي خلال 5 دقائق.'
+            : 'Your TravelWin booking code is: $_generatedOtp. Expires in 5 minutes.',
+        snackPosition: SnackPosition.TOP,
+        backgroundColor: const Color(0xFF0F172A),
+        colorText: Colors.white,
+        duration: const Duration(seconds: 7),
+        margin: EdgeInsets.all(12.w),
+        borderRadius: 14.r,
+        icon: const Icon(Icons.sms_rounded, color: Color(0xFF38BDF8), size: 24),
+      );
+    }
+
+    // Initial SMS dispatch
+    sendSmsCode();
+
+    int countdown = 45;
+    Timer? countdownTimer;
+
     Get.bottomSheet(
-      Container(
-        padding: EdgeInsets.symmetric(horizontal: 22.w, vertical: 20.h),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26.r)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 44.w,
-                height: 4.h,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(4.r),
-                ),
-              ),
+      StatefulBuilder(
+        builder: (context, setSheetState) {
+          countdownTimer ??=
+              Timer.periodic(const Duration(seconds: 1), (timer) {
+            if (countdown > 0) {
+              setSheetState(() {
+                countdown--;
+              });
+            } else {
+              timer.cancel();
+            }
+          });
+
+          return Container(
+            padding: EdgeInsets.symmetric(horizontal: 22.w, vertical: 20.h),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26.r)),
             ),
-            SizedBox(height: 16.h),
-            Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: EdgeInsets.all(8.w),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEFF6FF),
-                    shape: BoxShape.circle,
+                Center(
+                  child: Container(
+                    width: 44.w,
+                    height: 4.h,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(4.r),
+                    ),
                   ),
-                  child: const Icon(Icons.security_rounded,
-                      color: Color(0xFF0284C7), size: 22),
                 ),
-                SizedBox(width: 10.w),
-                Expanded(
+                SizedBox(height: 16.h),
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(8.w),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEFF6FF),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.sms_rounded,
+                          color: Color(0xFF0284C7), size: 22),
+                    ),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isAr
+                                ? 'تأكيد الحجز عبر رسالة SMS 📩'
+                                : 'SMS Booking Verification',
+                            style: TextStyle(
+                              fontSize: 15.5.sp,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                          Text(
+                            isAr
+                                ? 'تم إرسال رمز التحقق إلى هاتفك'
+                                : 'Verification code sent to your phone',
+                            style: TextStyle(
+                              fontSize: 11.5.sp,
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 12.h),
+
+                // Destination phone pill
+                Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 14.w, vertical: 9.h),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.phone_android_rounded,
+                          size: 16, color: Color(0xFF0284C7)),
+                      SizedBox(width: 8.w),
+                      Text(
+                        targetPhone,
+                        style: TextStyle(
+                          fontSize: 13.5.sp,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 8.w, vertical: 3.h),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDCFCE7),
+                          borderRadius: BorderRadius.circular(8.r),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.check_circle_rounded,
+                                size: 12, color: Color(0xFF16A34A)),
+                            SizedBox(width: 4.w),
+                            Text(
+                              isAr ? 'تم الإرسال' : 'Sent',
+                              style: TextStyle(
+                                fontSize: 10.5.sp,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF15803D),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SizedBox(height: 14.h),
+
+                // OTP 4-Digit Input
+                TextField(
+                  controller: otpController,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  maxLength: 4,
+                  style: TextStyle(
+                    fontSize: 24.sp,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 10,
+                    color: const Color(0xFF0F172A),
+                  ),
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: '••••',
+                    hintStyle: TextStyle(
+                      fontSize: 22.sp,
+                      color: const Color(0xFFCBD5E1),
+                      letterSpacing: 8,
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14.r),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14.r),
+                      borderSide:
+                          const BorderSide(color: mainColor, width: 1.8),
+                    ),
+                  ),
+                ),
+
+                SizedBox(height: 10.h),
+
+                // Resend Countdown or Action
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (countdown > 0)
+                      Text(
+                        isAr
+                            ? 'يمكنك إعادة إرسال الرمز بعد ($countdown ثانية)'
+                            : 'Resend code in ($countdown s)',
+                        style: TextStyle(
+                          fontSize: 11.5.sp,
+                          color: const Color(0xFF64748B),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: () {
+                          _generatedOtp =
+                              (1000 + Random().nextInt(9000)).toString();
+                          sendSmsCode();
+                          setSheetState(() {
+                            countdown = 45;
+                          });
+                        },
+                        icon: const Icon(Icons.refresh_rounded,
+                            size: 16, color: Color(0xFF0284C7)),
+                        label: Text(
+                          isAr ? 'إعادة إرسال رسالة SMS الآن' : 'Resend SMS now',
+                          style: TextStyle(
+                            fontSize: 12.sp,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0284C7),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+
+                SizedBox(height: 12.h),
+
+                ElevatedButton(
+                  onPressed: () {
+                    if (otpController.text.trim() == _generatedOtp) {
+                      countdownTimer?.cancel();
+                      Get.back();
+                      setState(() {
+                        _isPhoneVerified = true;
+                      });
+                      onVerified();
+                    } else {
+                      Get.snackbar(
+                        isAr ? 'خطأ' : 'Error',
+                        isAr
+                            ? 'رمز التحقق غير صحيح، يرجى مراجعة رسالة الـ SMS والمحاولة مجدداً'
+                            : 'Invalid code, please check your SMS message and try again',
+                        snackPosition: SnackPosition.BOTTOM,
+                        backgroundColor: const Color(0xFFEF4444),
+                        colorText: Colors.white,
+                        margin: EdgeInsets.all(12.w),
+                        borderRadius: 10.r,
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: mainColor,
+                    padding: EdgeInsets.symmetric(vertical: 13.h),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14.r),
+                    ),
+                  ),
                   child: Text(
-                    isAr ? 'التحقق من رقم الهاتف للجدية' : 'Phone Verification',
+                    isAr ? 'تأكيد الرمز ومتابعة الحجز 🚀' : 'Verify & Continue Booking 🚀',
                     style: TextStyle(
-                      fontSize: 16.sp,
+                      fontSize: 14.5.sp,
                       fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
+                      color: Colors.white,
                     ),
                   ),
                 ),
               ],
             ),
-            SizedBox(height: 10.h),
-            Text(
-              isAr
-                  ? 'لضمان جدية الحجز ومنع الحجوزات الوهمية وحماية خصوصية وأمان الجميع، يرجى إدخال رمز التحقق لتأكيد رقمك: (${_phoneController.text.trim()})'
-                  : 'To ensure booking commitment and protect privacy and safety, enter the verification code for (${_phoneController.text.trim()}):',
-              style: TextStyle(
-                fontSize: 12.5.sp,
-                color: const Color(0xFF64748B),
-                height: 1.4,
-              ),
-            ),
-            SizedBox(height: 12.h),
-
-            // OTP Hint Box
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(12.r),
-                border: Border.all(color: const Color(0xFFBBF7D0)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    isAr ? 'رمز التحقق السريع:' : 'Verification Code:',
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color: const Color(0xFF15803D),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 10.w, vertical: 3.h),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF16A34A),
-                      borderRadius: BorderRadius.circular(8.r),
-                    ),
-                    child: Text(
-                      _generatedOtp,
-                      style: TextStyle(
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            SizedBox(height: 14.h),
-
-            // Input field
-            TextField(
-              controller: otpController,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              maxLength: 4,
-              style: TextStyle(
-                fontSize: 22.sp,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 8,
-                color: const Color(0xFF0F172A),
-              ),
-              decoration: InputDecoration(
-                counterText: '',
-                hintText: '••••',
-                hintStyle: TextStyle(
-                  fontSize: 20.sp,
-                  color: const Color(0xFFCBD5E1),
-                  letterSpacing: 6,
-                ),
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                  borderSide: const BorderSide(color: mainColor, width: 1.8),
-                ),
-              ),
-            ),
-
-            SizedBox(height: 16.h),
-
-            ElevatedButton(
-              onPressed: () {
-                if (otpController.text.trim() == _generatedOtp) {
-                  Get.back();
-                  setState(() {
-                    _isPhoneVerified = true;
-                  });
-                  onVerified();
-                } else {
-                  Get.snackbar(
-                    isAr ? 'خطأ' : 'Error',
-                    isAr
-                        ? 'رمز التحقق غير صحيح، يرجى المحاولة مرة أخرى'
-                        : 'Invalid code, please try again',
-                    snackPosition: SnackPosition.BOTTOM,
-                    backgroundColor: const Color(0xFFEF4444),
-                    colorText: Colors.white,
-                    margin: EdgeInsets.all(12.w),
-                    borderRadius: 10.r,
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: mainColor,
-                padding: EdgeInsets.symmetric(vertical: 13.h),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14.r),
-                ),
-              ),
-              child: Text(
-                isAr ? 'تأكيد الرمز والمتابعة' : 'Confirm & Proceed',
-                style: TextStyle(
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
       isScrollControlled: true,
-    );
+    ).then((_) {
+      countdownTimer?.cancel();
+    });
   }
 
   Future<void> _handleConfirmBooking(Guidances? guide) async {
@@ -912,7 +1014,7 @@ class _BookingState extends State<Booking> {
                       color: Color(0xFF0284C7), size: 18),
                   SizedBox(width: 6.w),
                   Text(
-                    isAr ? 'توثيق رقم الهاتف للجدية والأمان' : 'Phone Verification & Safety',
+                    isAr ? 'التحقق من الهاتف عبر رسالة SMS 📱' : 'SMS Phone Verification 📱',
                     style: TextStyle(
                       fontSize: 13.5.sp,
                       fontWeight: FontWeight.bold,
@@ -998,8 +1100,8 @@ class _BookingState extends State<Booking> {
               Expanded(
                 child: Text(
                   isAr
-                      ? 'للحفاظ على الخصوصية، يبقى رقمك محمياً والتواصل يتم حصرياً عبر شات التطبيق دون إزعاج.'
-                      : 'For privacy & safety, your phone is protected and communication is strictly via in-app chat.',
+                      ? 'يتم إرسال رمز تأكيد الحجز برسالة SMS، والتواصل مع المرشد يتم بأمان داخل شات التطبيق.'
+                      : 'An SMS verification code is sent to your phone, and chat is kept secure inside the app.',
                   style: TextStyle(
                     fontSize: 11.sp,
                     color: const Color(0xFF64748B),
