@@ -170,16 +170,16 @@ class _BookingState extends State<Booking> {
                 Container(
                   padding: EdgeInsets.all(8.w),
                   decoration: const BoxDecoration(
-                    color: Color(0xFFDCFCE7),
+                    color: Color(0xFFEFF6FF),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.verified_user_rounded,
-                      color: Color(0xFF16A34A), size: 22),
+                  child: const Icon(Icons.security_rounded,
+                      color: Color(0xFF0284C7), size: 22),
                 ),
                 SizedBox(width: 10.w),
                 Expanded(
                   child: Text(
-                    isAr ? 'التحقق من رقم الواتساب' : 'Verify WhatsApp Number',
+                    isAr ? 'التحقق من رقم الهاتف للجدية' : 'Phone Verification',
                     style: TextStyle(
                       fontSize: 16.sp,
                       fontWeight: FontWeight.bold,
@@ -192,8 +192,8 @@ class _BookingState extends State<Booking> {
             SizedBox(height: 10.h),
             Text(
               isAr
-                  ? 'لضمان جدية الحجز ومنع الحجوزات الوهمية، يرجى إدخال رمز التحقق لتأكيد رقمك: (${_phoneController.text.trim()})'
-                  : 'To ensure booking validity and prevent no-shows, enter the verification code for (${_phoneController.text.trim()}):',
+                  ? 'لضمان جدية الحجز ومنع الحجوزات الوهمية وحماية خصوصية وأمان الجميع، يرجى إدخال رمز التحقق لتأكيد رقمك: (${_phoneController.text.trim()})'
+                  : 'To ensure booking commitment and protect privacy and safety, enter the verification code for (${_phoneController.text.trim()}):',
               style: TextStyle(
                 fontSize: 12.5.sp,
                 color: const Color(0xFF64748B),
@@ -343,14 +343,14 @@ class _BookingState extends State<Booking> {
       return;
     }
 
-    // 2. Validate WhatsApp phone
+    // 2. Validate phone number for commitment
     final phone = _phoneController.text.trim();
     if (phone.isEmpty || phone.length < 8) {
       Get.snackbar(
         isAr ? 'تنبيه' : 'Alert',
         isAr
-            ? 'يرجى إدخال رقم واتساب صحيح للتواصل وتأكيد الحجز'
-            : 'Please enter a valid WhatsApp number for coordination',
+            ? 'يرجى إدخال رقم هاتف صحيح لتأكيد الجدية والحجز'
+            : 'Please enter a valid phone number for booking commitment',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: const Color(0xFFEF4444),
         colorText: Colors.white,
@@ -376,7 +376,7 @@ class _BookingState extends State<Booking> {
       return;
     }
 
-    // 4. Verify WhatsApp phone via OTP if not already verified
+    // 4. Verify phone via OTP if not already verified
     if (!_isPhoneVerified) {
       _showOtpVerificationSheet(() {
         _proceedWithBooking(guide);
@@ -420,14 +420,16 @@ class _BookingState extends State<Booking> {
                 '• العميل: $customerName\n'
                 '• التواريخ: من ${_bookingController.form.value} إلى ${_bookingController.to.value} (${_bookingController.days.value} أيام)\n'
                 '• التكلفة الإجمالية: \$${_bookingController.price.value}\n'
-                '• رقم الواتساب المعتمد: $customerPhone'
+                '• رقم الهاتف المعتمد للجدية: $customerPhone\n'
+                '• التواصل والتنسيق: مباشرة داخل شات التطبيق لضمان الأمان والخصوصية 🔒'
                 '${_notesController.text.trim().isNotEmpty ? '\n• ملاحظات العميل: ${_notesController.text.trim()}' : ''}\n'
                 '• الدفع: نقداً أو تحويل عند بدء الرحلة'
               : '🚀 New tour booking confirmed via TravelWin!\n'
                 '• Customer: $customerName\n'
                 '• Dates: ${_bookingController.form.value} to ${_bookingController.to.value} (${_bookingController.days.value} days)\n'
                 '• Total Price: \$${_bookingController.price.value}\n'
-                '• Verified WhatsApp: $customerPhone'
+                '• Verified Phone: $customerPhone\n'
+                '• Coordination: Strictly inside in-app chat for privacy 🔒'
                 '${_notesController.text.trim().isNotEmpty ? '\n• Notes: ${_notesController.text.trim()}' : ''}\n'
                 '• Payment: Upon arrival';
 
@@ -454,8 +456,8 @@ class _BookingState extends State<Booking> {
         Get.snackbar(
           isAr ? 'تم تأكيد الحجز بنجاح! 🚀' : 'Booking Confirmed! 🚀',
           isAr
-              ? 'تم فتح الشات مع المرشد للتنسيق، ويمكنك التحويل إلى واتساب في أي وقت.'
-              : 'Chat opened with guide. You can also switch to WhatsApp anytime.',
+              ? 'تم فتح الشات الداخلي مع المرشد للتنسيق بأمان وخصوصية تامة.'
+              : 'Secure in-app chat opened with guide for private coordination.',
           snackPosition: SnackPosition.TOP,
           backgroundColor: const Color(0xFF16A34A),
           colorText: Colors.white,
@@ -526,8 +528,8 @@ class _BookingState extends State<Booking> {
 
             SizedBox(height: 14.h),
 
-            // 3. WHATSAPP PHONE & VERIFICATION CARD
-            _buildWhatsAppCard(isAr),
+            // 3. PHONE VERIFICATION & SAFETY CARD
+            _buildPhoneVerificationCard(isAr),
 
             SizedBox(height: 14.h),
 
@@ -882,8 +884,8 @@ class _BookingState extends State<Booking> {
     );
   }
 
-  // --- 3. WhatsApp Phone & Verification Card ---
-  Widget _buildWhatsAppCard(bool isAr) {
+  // --- 3. Phone Verification & Safety Card ---
+  Widget _buildPhoneVerificationCard(bool isAr) {
     return Container(
       padding: EdgeInsets.all(16.w),
       decoration: BoxDecoration(
@@ -906,11 +908,11 @@ class _BookingState extends State<Booking> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.phone_iphone_rounded,
-                      color: Color(0xFF25D366), size: 18),
+                  const Icon(Icons.verified_outlined,
+                      color: Color(0xFF0284C7), size: 18),
                   SizedBox(width: 6.w),
                   Text(
-                    isAr ? 'رقم الواتساب للتواصل والتحقق' : 'WhatsApp Number',
+                    isAr ? 'توثيق رقم الهاتف للجدية والأمان' : 'Phone Verification & Safety',
                     style: TextStyle(
                       fontSize: 13.5.sp,
                       fontWeight: FontWeight.bold,
@@ -968,8 +970,8 @@ class _BookingState extends State<Booking> {
               ),
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
-              prefixIcon: const Icon(Icons.chat_bubble_outline_rounded,
-                  color: Color(0xFF25D366), size: 18),
+              prefixIcon: const Icon(Icons.phone_android_rounded,
+                  color: Color(0xFF0284C7), size: 18),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12.r),
                 borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -987,14 +989,25 @@ class _BookingState extends State<Booking> {
             ),
           ),
           SizedBox(height: 6.h),
-          Text(
-            isAr
-                ? 'ستصلك تفاصيل الحجز وتأكيد المرشد عبر هذا الرقم مباشرة.'
-                : 'Booking details and guide confirmation will be sent here.',
-            style: TextStyle(
-              fontSize: 11.sp,
-              color: const Color(0xFF64748B),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.shield_outlined,
+                  size: 13, color: Color(0xFF0284C7)),
+              SizedBox(width: 4.w),
+              Expanded(
+                child: Text(
+                  isAr
+                      ? 'للحفاظ على الخصوصية، يبقى رقمك محمياً والتواصل يتم حصرياً عبر شات التطبيق دون إزعاج.'
+                      : 'For privacy & safety, your phone is protected and communication is strictly via in-app chat.',
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    color: const Color(0xFF64748B),
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
