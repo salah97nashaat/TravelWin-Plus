@@ -186,14 +186,12 @@ class AuthController extends GetxController {
   forget({
     required String email,
   }) async {
-    String apiurl =
-        "https://travelwin1.com/new-travelwin/public/send-code"; //api url
-    //dont use http://localhost , because emulator don't get that address
-    //insted use your local IP address or use live URL
-    //hit "ipconfig" in windows or "ip a" in linux to get you local IP
+    String apiurl = "$baseUrl/send-code"; //api url
 
-    var response = await http.post(Uri.parse(apiurl), body: {
-      'email': email, //get the username text
+    var response = await http.post(Uri.parse(apiurl), headers: const {
+      'Accept': 'application/json',
+    }, body: {
+      'email': email.trim(), //get the username text
     });
     var responsebody = jsonDecode(response.body);
     if (responsebody['status'] == true) {
@@ -221,15 +219,13 @@ class AuthController extends GetxController {
     required String code,
     required String pass,
   }) async {
-    String apiurl =
-        "https://travelwin1.com/new-travelwin/public/rest/password"; //api url
-    //dont use http://localhost , because emulator don't get that address
-    //insted use your local IP address or use live URL
-    //hit "ipconfig" in windows or "ip a" in linux to get you local IP
+    String apiurl = "$baseUrl/rest/password"; //api url
 
-    var response = await http.post(Uri.parse(apiurl), body: {
-      'email': email,
-      'code': code,
+    var response = await http.post(Uri.parse(apiurl), headers: const {
+      'Accept': 'application/json',
+    }, body: {
+      'email': email.trim(),
+      'code': code.trim(),
       'password': pass //get the username text
     });
     var responsebody = jsonDecode(response.body);
@@ -276,49 +272,86 @@ class AuthController extends GetxController {
   }) async {
     try {
       isLoading(true);
-      String apiurl = "${baseUrl}/login";
-      var response = await http.post(Uri.parse(apiurl), body: {
-        'email': email,
-        'password': password,
-      });
+      final cleanEmail = email.trim();
+      final apiurl = Uri.parse('$baseUrl/login');
 
-      var responsebody = jsonDecode(response.body);
+      Future<http.Response> postLogin(String pwd) {
+        return http.post(
+          apiurl,
+          headers: const {
+            'Accept': 'application/json',
+          },
+          body: {
+            'email': cleanEmail,
+            'password': pwd,
+          },
+        );
+      }
 
-      if (responsebody['status'] == true) {
-        // ---- START OF NEW LOGIC ----
-        // 1. Successful Login: First, save the authentication token.
-        authBox.write("token", responsebody['data']['token']);
-        token.value = responsebody['data']['token'];
+      var response = await postLogin(password);
+      Map<String, dynamic> responsebody = {};
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          responsebody = decoded;
+        }
+      } catch (_) {}
+
+      // Retry once with trimmed password in case of iOS copy-paste whitespace
+      if (responsebody['status'] != true && password != password.trim()) {
+        response = await postLogin(password.trim());
+        try {
+          final decoded = jsonDecode(response.body);
+          if (decoded is Map<String, dynamic>) {
+            responsebody = decoded;
+          }
+        } catch (_) {}
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          responsebody['status'] == true &&
+          responsebody['data']?['token'] != null) {
+        // 1. Successful Login: Save authentication token immediately.
+        final authToken = responsebody['data']['token'].toString();
+        authBox.write("token", authToken);
+        token.value = authToken;
         isSignedIn = true;
         authBox.write("auth", isSignedIn);
         update();
 
-        // 2. NOW it's safe to handle the FCM token.
-        print("Login successful. Now handling FCM Token...");
-        await _updateFCMToken(); // Call a dedicated function for this.
+        // 2. Update FCM token in background without blocking navigation.
+        _updateFCMToken();
 
-        // 3. Now proceed to fetch user data and navigate.
+        // 3. Notify user and navigate to MainScreen.
         Get.showSnackbar(GetSnackBar(
           message: '${'logIn'.tr}\n${'You are logged in successfully'.tr}',
-          duration: Duration(seconds: 5),
+          duration: const Duration(seconds: 3),
         ));
 
-        // Fetch all your data...
-        // ... (your RemoteServices.fetch... calls)
-
         Get.offAllNamed(Routes.mainScreen);
-        // ---- END OF NEW LOGIC ----
       } else {
+        final errors = responsebody['errors'];
+        final firstValidationError = errors is Map && errors.isNotEmpty
+            ? (errors.values.first is List && errors.values.first.isNotEmpty
+                ? errors.values.first.first.toString()
+                : errors.values.first.toString())
+            : null;
+        final serverMsg = firstValidationError ??
+            responsebody['message']?.toString() ??
+            'HTTP ${response.statusCode}';
+
         Get.showSnackbar(GetSnackBar(
-          message:
-              '${'login failed'.tr}${responsebody['message'].toString().tr}',
-          duration: Duration(seconds: 5),
+          message: '${'login failed'.tr}: ${serverMsg.tr}',
+          duration: const Duration(seconds: 5),
         ));
       }
     } catch (e) {
-      // Add a catch block to see errors during login
       print("Error in logInUsingAPI: $e");
-      Get.showSnackbar(GetSnackBar(message: 'An unexpected error occurred.'));
+      Get.showSnackbar(const GetSnackBar(
+        message: 'An unexpected error occurred. Please try again.',
+        duration: Duration(seconds: 4),
+      ));
     } finally {
       isLoading(false);
     }
@@ -388,11 +421,26 @@ class AuthController extends GetxController {
     return digest.toString();
   }
 
+  String? _extractEmailFromJwt(String? jwt) {
+    if (jwt == null || jwt.isEmpty) return null;
+    try {
+      final parts = jwt.split('.');
+      if (parts.length != 3) return null;
+      final normalized = base64Url.normalize(parts[1]);
+      final payload =
+          jsonDecode(utf8.decode(base64Url.decode(normalized))) as Map?;
+      final email = payload?['email']?.toString().trim();
+      return (email != null && email.isNotEmpty) ? email : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> appleSignUpApp() async {
     try {
       isLoading(true);
 
-      // 1. Generate nonce for Firebase
+      // 1. Generate nonce for Apple & Firebase
       final rawNonce = _generateNonce();
       final nonce = _sha256ofString(rawNonce);
 
@@ -405,81 +453,129 @@ class AuthController extends GetxController {
         nonce: nonce,
       );
 
-      // 3. Sign in with Firebase
-      final oauthCredential = OAuthProvider("apple.com").credential(
-        idToken: appleCredential.identityToken,
-        rawNonce: rawNonce,
-        accessToken: appleCredential.authorizationCode,
-      );
+      // 3. Optionally sign in with Firebase (do not block backend login if Firebase Apple provider fails)
+      User? user;
+      try {
+        final oauthCredential = OAuthProvider("apple.com").credential(
+          idToken: appleCredential.identityToken,
+          rawNonce: rawNonce,
+          accessToken: appleCredential.authorizationCode,
+        );
+        final userCredential = await auth.signInWithCredential(oauthCredential);
+        user = userCredential.user;
+      } catch (firebaseErr) {
+        debugPrint("Firebase Apple sign-in skipped/failed: $firebaseErr");
+      }
 
-      final userCredential = await auth.signInWithCredential(oauthCredential);
-      final user = userCredential.user;
+      // Always extract email reliably (direct credential -> JWT payload -> Firebase user -> fallback)
+      String appleEmail = (appleCredential.email ??
+              _extractEmailFromJwt(appleCredential.identityToken) ??
+              user?.email ??
+              '')
+          .trim();
 
-// Always get email safely
-      displayUserEmail.value = user?.email ?? "";
+      if (appleEmail.isEmpty &&
+          (appleCredential.userIdentifier ?? '').isNotEmpty) {
+        final safeId = appleCredential.userIdentifier!
+            .replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '');
+        appleEmail = '$safeId@privaterelay.appleid.com';
+      }
 
-// Try to build a full name
-      String fullName = (appleCredential.givenName ?? '') +
-          ' ' +
-          (appleCredential.familyName ?? '');
-      fullName = fullName.trim();
+      displayUserEmail.value = appleEmail;
 
-// Fallbacks if name is empty
+      // Build full name safely
+      String fullName =
+          '${appleCredential.givenName ?? ''} ${appleCredential.familyName ?? ''}'
+              .trim();
+
       if (fullName.isEmpty) {
-        fullName = user?.displayName ?? "";
+        fullName = (user?.displayName ?? '').trim();
+      }
+      if (fullName.isEmpty && displayUserEmail.value.contains('@')) {
+        fullName = displayUserEmail.value.split('@').first;
       }
       if (fullName.isEmpty) {
-        fullName = displayUserEmail.value.split('@').first; // use email prefix
-      }
-      if (fullName.isEmpty) {
-        fullName = "Apple User"; // final fallback
+        fullName = "Apple User";
       }
 
       displayUserName.value = fullName;
       displayUserPhoto.value = user?.photoURL ?? "";
 
-// 4. Call your backend API
-      String apiurl =
-          "https://travelwin1.com/new-travelwin/public/google/login";
+      // 4. Call backend social login API with proper /api URL, JSON headers, and googlePass
+      final apiurl = Uri.parse('$baseUrl/google/login');
 
-      var response = await http.post(Uri.parse(apiurl), body: {
-        'email': displayUserEmail.value,
-        'password':
-            "applePass123", // generate/save per user if backend expects it
-        'name': displayUserName.value,
-      });
+      final response = await http.post(
+        apiurl,
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'email': displayUserEmail.value,
+          'password': googlePass,
+          'name': displayUserName.value,
+        }),
+      );
 
-// Debug log
-      print("responsebody is ${response.body}");
+      debugPrint("Apple backend login (${response.statusCode}): ${response.body}");
 
-      final responsebody = jsonDecode(response.body);
+      Map<String, dynamic> responsebody = {};
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          responsebody = decoded;
+        }
+      } catch (_) {}
 
       if (response.statusCode >= 200 &&
           response.statusCode < 300 &&
-          responsebody['status'] == true) {
-        authBox.write("token", responsebody['data']['token']);
-        token.value = responsebody['data']['token'];
-
-        GetSnackBar(
-          message: '${'logIn'.tr}\n${'You are logged in successfully'.tr}',
-          duration: Duration(seconds: 5),
-        );
-
+          responsebody['status'] == true &&
+          responsebody['data']?['token'] != null) {
+        final authToken = responsebody['data']['token'].toString();
+        authBox.write("token", authToken);
+        token.value = authToken;
         isSignedIn = true;
         authBox.write("auth", isSignedIn);
         update();
+
+        // Update FCM token in background
+        _updateFCMToken();
+
+        Get.showSnackbar(GetSnackBar(
+          message: '${'logIn'.tr}\n${'You are logged in successfully'.tr}',
+          duration: const Duration(seconds: 3),
+        ));
+
         Get.offAllNamed(Routes.mainScreen);
       } else {
+        final errors = responsebody['errors'];
+        final firstValidationError = errors is Map && errors.isNotEmpty
+            ? (errors.values.first is List && errors.values.first.isNotEmpty
+                ? errors.values.first.first.toString()
+                : errors.values.first.toString())
+            : null;
+        final message = firstValidationError ??
+            responsebody['message']?.toString() ??
+            'Apple login failed (HTTP ${response.statusCode})';
+
         Get.showSnackbar(GetSnackBar(
-          message:
-              '${'login failed'.tr}${responsebody['message'].toString().tr}',
-          duration: Duration(seconds: 5),
+          message: message,
+          duration: const Duration(seconds: 5),
         ));
-        isLoading(false);
+      }
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code != AuthorizationErrorCode.canceled) {
+        debugPrint("Apple sign-in authorization error: $e");
+        Get.snackbar(
+          'Error!',
+          e.message,
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red,
+          colorText: Colors.white,
+        );
       }
     } catch (e) {
-      print("Apple sign-in error: $e");
-      isLoading(false);
+      debugPrint("Apple sign-in error: $e");
       Get.snackbar(
         'Error!',
         e.toString(),
@@ -487,6 +583,8 @@ class AuthController extends GetxController {
         backgroundColor: Colors.red,
         colorText: Colors.white,
       );
+    } finally {
+      isLoading(false);
     }
   }
 

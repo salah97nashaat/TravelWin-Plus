@@ -24,7 +24,7 @@ import '../logic/controllers/drop_down_controller.dart';
 import '../models/State_places.dart';
 
 String validationEmail =
-    r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+";
+    r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$";
 
 String validationName = r'^[a-z A-Z]+$';
 String validationAge = r'^[a-z A-Z]+$';

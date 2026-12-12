@@ -1,9 +1,6 @@
-import 'dart:io';
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
@@ -80,14 +77,8 @@ Future<void> initializeServices() async {
   await MobileAds.instance.initialize();
   print("Main: MobileAds initialized.");
 
-  // Your certificate logic remains here as it's a global setting.
-  print("Main: Initializing asset bundle...");
-  ByteData data = await PlatformAssetBundle().load('assets/ca/travelwin1.pem');
-  print("Main: Asset loaded.");
-
-  print("Main: Setting SecurityContext...");
-  SecurityContext.defaultContext.setTrustedCertificatesBytes(data.buffer.asUint8List());
-  print("Main: SecurityContext set.");
+  // Removed expired 2024 leaf certificate injection (assets/ca/travelwin1.pem);
+  // travelwin1.com uses a valid standard Let's Encrypt certificate natively trusted on iOS & Android.
 
   // Controller initializations can also happen here
   Get.put(ChatController());
